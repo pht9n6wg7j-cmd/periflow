@@ -1,0 +1,26 @@
+import type { ReactNode } from 'react';
+import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Card, Pill } from '@/components/ui';
+import { COMPLETE, DELAYS, DOC_TIME, DUPLICATES, OPEN_DOCS } from '@/data/analytics';
+
+const AX = { fontSize: 12, fill: '#566476' }, num = (v: unknown) => Number(v).toLocaleString('de-DE');
+type Row = Record<string, string | number>;
+const Tip = (u: string) => ({ active, payload, label }: { active?: boolean; payload?: readonly { value?: unknown }[]; label?: unknown }) => (active && payload?.length ? <div className="rounded-md border border-line bg-card px-2.5 py-1.5 text-[12.5px] shadow-pop"><p className="text-muted">{String(label)}</p><p className="tnum font-semibold">{num(payload[0].value)} {u}</p></div> : null);
+const Table = ({ rows, k, u }: { rows: Row[]; k: string; u: string }) => <details className="mt-1 text-[12.5px]"><summary className="cursor-pointer text-muted">Werte als Tabelle</summary><table className="tnum mt-1 w-full">{<tbody>{rows.map((r) => <tr key={String(r[k])} className="border-t border-line"><td className="py-1">{r[k]}</td><td className="text-right font-medium">{num(r.wert)} {u}</td></tr>)}</tbody>}</table></details>;
+const Chart = ({ title, sub, rows, k, u, children, h = 190 }: { title: string; sub: string; rows: Row[]; k: string; u: string; children: ReactNode; h?: number }) => <Card title={title} sub={sub} action={<Pill>Synthetisch</Pill>}><div style={{ height: h }} role="img" aria-label={`${title}. Werte in der Tabelle darunter.`}><ResponsiveContainer>{children as never}</ResponsiveContainer></div><Table rows={rows} k={k} u={u} /></Card>;
+const HBar = ({ rows, k, u, w }: { rows: Row[]; k: string; u: string; w: number }) => <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 36, top: 0, bottom: 0 }}><XAxis type="number" hide /><YAxis type="category" dataKey={k} width={w} axisLine={false} tickLine={false} tick={{ ...AX, fill: '#172b3a' }} /><Tooltip cursor={{ fill: '#f5f7f9' }} content={Tip(u)} /><Bar dataKey="wert" fill="#008f83" barSize={18} radius={[0, 4, 4, 0]} isAnimationActive={false}><LabelList dataKey="wert" position="right" formatter={num as never} style={{ ...AX, fill: '#172b3a', fontWeight: 600 }} /></Bar></BarChart>;
+const Trend = ({ rows, u, domain }: { rows: Row[]; u: string; domain: [number, number] }) => <LineChart data={rows} margin={{ left: -18, right: 34, top: 8, bottom: 0 }}><CartesianGrid vertical={false} stroke="#e6ebef" /><XAxis dataKey="woche" tick={AX} axisLine={{ stroke: '#dce3e8' }} tickLine={false} /><YAxis domain={domain} tick={AX} axisLine={false} tickLine={false} tickFormatter={num} /><Tooltip cursor={{ stroke: '#8494a3' }} content={Tip(u)} /><Line dataKey="wert" stroke="#008f83" strokeWidth={2} isAnimationActive={false} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}><LabelList dataKey="wert" content={(p: { index?: number; x?: unknown; y?: unknown; value?: unknown }) => (p.index === rows.length - 1 ? <text x={Number(p.x) + 7} y={Number(p.y) + 4} style={{ ...AX, fill: '#172b3a', fontWeight: 600 }}>{num(p.value)}</text> : null)} /></Line></LineChart>;
+
+export function Analytics() {
+  return <div className="mx-auto max-w-[1300px] space-y-4 px-6 py-5">
+    <header><h1 className="text-[22px] font-semibold tracking-[-0.01em]">Auswertungen</h1><p className="text-[13.5px] text-muted">Mögliche Kennzahlen für eine Pilotphase</p></header>
+    <div className="demo-stripe rounded-card border border-dashed border-muted px-4 py-2.5 text-[13.5px]"><strong className="font-semibold">Synthetische Demodaten – keine gemessenen klinischen Ergebnisse.</strong> Die Werte zeigen, was gemessen werden könnte. Sie belegen keine Wirkung.</div>
+    <div className="grid grid-cols-2 items-start gap-4">
+      <Chart title="Dokumentationszeit pro Fall" sub="Aktive Minuten je Berufsgruppe, Median" rows={DOC_TIME} k="rolle" u="Minuten"><HBar rows={DOC_TIME} k="rolle" u="Minuten" w={104} /></Chart>
+      <Chart title="Vorbereitungsbedingte OP-Verzögerungen" sub="Anzahl nach Ursache, acht Wochen" rows={DELAYS} k="grund" u="Fälle"><HBar rows={DELAYS} k="grund" u="Fälle" w={180} /></Chart>
+      <Chart title="Doppelte Dateneingaben" sub="Wiederholte manuelle Eingaben pro Fall, Mittelwert" rows={DUPLICATES} k="woche" u="Eingaben"><Trend rows={DUPLICATES} u="Eingaben" domain={[0, 12]} /></Chart>
+      <Chart title="Vollständigkeit der Übergaben" sub="Anteil mit allen Pflichtabschnitten, in Prozent" rows={COMPLETE} k="woche" u="%"><Trend rows={COMPLETE} u="%" domain={[0, 100]} /></Chart>
+      <Chart title="Ausstehende Dokumentation" sub="Offene Berichte nach Alter" rows={OPEN_DOCS} k="alter" u="Berichte" h={120}><HBar rows={OPEN_DOCS} k="alter" u="Berichte" w={104} /></Chart>
+      <Card title="Zugehörige Sicherheitskennzahlen" sub="Als Gegengewicht zur Effizienz mitmessen"><ul className="list-disc space-y-1 pl-5 text-[13.5px]"><li>Aktiv bestätigte Pflichtprüfungen pro Fall</li><li>Gemeldete und geklärte Abweichungen</li><li>Begründete Abweichungen und genutzte Notfallpfade</li><li>Nachträglich dokumentierte Schritte ohne vorherige Freigabe</li></ul></Card>
+    </div></div>;
+}
